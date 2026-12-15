@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DTS Sound Labs</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1>DTS Sound Labs</h1>
+    <p class="subtitle">by Dragotoba Studios</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="upload-title">
+      <h2 id="upload-title">1. Upload</h2>
+      <label class="dropzone" id="dropzone" for="file-input">
+        <span class="dropzone-text" id="dropzone-text">Click to choose an MP3 file, or drag and drop it here</span>
+        <input type="file" id="file-input" accept=".mp3,audio/mpeg" hidden>
+      </label>
+      <audio id="input-player" controls hidden></audio>
+    </section>
+
+    <section class="card multiply-card" id="multiply-card" aria-labelledby="multiply-title">
+      <div class="section-head">
+        <h2 id="multiply-title">2. Multiply</h2>
+        <span class="section-hint">Pitch at time <em>t</em> (seconds) is multiplied by <em>f</em>(<em>t</em>)</span>
+      </div>
+
+      <!-- Desmos-style Expression Box -->
+      <div class="desmos-shell" id="desmos-shell">
+        <div class="desmos-row" id="desmos-row">
+          <div class="desmos-gutter" id="desmos-gutter" aria-hidden="true">
+            <span class="desmos-index">1</span>
+            <div class="desmos-icon-wrap" id="desmos-icon-wrap" title="Pitch multiplier curve">
+              <span class="desmos-curve-icon" id="desmos-curve-icon">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M3 16 C 7 4, 11 4, 12 12 C 13 20, 17 20, 21 8" />
+                </svg>
+              </span>
+              <span class="desmos-error-icon" id="desmos-error-icon" hidden>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="desmos-editor-area" id="desmos-editor-area">
+            <div class="desmos-math-line">
+              <span class="desmos-prefix" aria-hidden="true"><i>f</i>(<i>t</i>) =</span>
+              <math-field id="math-input" class="desmos-mathfield" aria-label="Pitch multiplier function of t">1+0.25\sin\left(2\pi t\right)</math-field>
+            </div>
+            <div class="desmos-error-msg" id="desmos-error-msg" role="alert" hidden></div>
+          </div>
+
+          <button type="button" class="desmos-clear-btn" id="desmos-clear-btn" title="Clear expression" aria-label="Clear expression">&times;</button>
+        </div>
+
+        <!-- Desmos-style Live Graph Preview -->
+        <div class="desmos-graph-wrap">
+          <canvas id="desmos-graph" class="desmos-graph" width="700" height="170" aria-label="Graph of f(t)"></canvas>
+        </div>
+
+        <!-- Desmos-style Bottom Bar & Collapsible Keypad -->
+        <div class="desmos-toolbar">
+          <button type="button" class="desmos-keypad-toggle" id="keypad-toggle" aria-expanded="false" aria-controls="desmos-keypad">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/>
+            </svg>
+            <span>Keypad</span>
+          </button>
+          <span class="desmos-tip">Type <code>/</code> for fractions, <code>^</code> for exponents, <code>pi</code> for &pi;, <code>sqrt</code> for &radic;</span>
+        </div>
+
+        <div class="desmos-keypad" id="desmos-keypad" hidden>
+          <div class="keypad-group">
+            <button type="button" class="kp-btn kp-var" data-insert="t"><i>t</i></button>
+            <button type="button" class="kp-btn" data-insert="\pi">&pi;</button>
+            <button type="button" class="kp-btn" data-insert="e"><i>e</i></button>
+            <button type="button" class="kp-btn" data-insert="^{2}"><i>a</i><sup>2</sup></button>
+            <button type="button" class="kp-btn" data-insert="^{#?}"><i>a<sup>b</sup></i></button>
+            <button type="button" class="kp-btn" data-insert="\frac{#@}{#?}"><i>a</i>/<i>b</i></button>
+            <button type="button" class="kp-btn" data-insert="\sqrt{#?}">&radic;</button>
+            <button type="button" class="kp-btn" data-insert="\left|#?\right|">|<i>a</i>|</button>
+            <button type="button" class="kp-btn" data-insert="\left(#?\right)">( )</button>
+          </div>
+          <div class="keypad-group">
+            <button type="button" class="kp-btn kp-fn" data-insert="\sin\left(#?\right)">sin</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\cos\left(#?\right)">cos</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\tan\left(#?\right)">tan</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\arcsin\left(#?\right)">arcsin</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\arccos\left(#?\right)">arccos</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\arctan\left(#?\right)">arctan</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\ln\left(#?\right)">ln</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\log\left(#?\right)">log</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\exp\left(#?\right)">exp</button>
+          </div>
+          <div class="keypad-group">
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{min}\left(#?,#?\right)">min</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{max}\left(#?,#?\right)">max</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{mod}\left(#?,#?\right)">mod</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{round}\left(#?\right)">round</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\lfloor #? \rfloor">floor</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\lceil #? \rceil">ceil</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{clamp}\left(#?,#?,#?\right)">clamp</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{sign}\left(#?\right)">sign</button>
+            <button type="button" class="kp-btn kp-fn" data-insert="\operatorname{frac}\left(#?\right)">frac</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Repeat & Smooth Looping Options -->
+      <div class="repeat-section" aria-labelledby="repeat-title">
+        <div class="repeat-row">
+          <label class="toggle-option" for="repeat-enabled">
+            <span class="switch">
+              <input type="checkbox" id="repeat-enabled" role="switch">
+              <span class="switch-slider" aria-hidden="true"></span>
+            </span>
+            <span class="toggle-label" id="repeat-title">Repeat function</span>
+          </label>
+          <div class="repeat-period-wrap is-disabled" id="repeat-period-wrap">
+            <label for="repeat-period">every</label>
+            <div class="bound-input-wrap compact-input">
+              <input type="number" id="repeat-period" value="2" min="0.05" step="0.5" disabled>
+              <span class="bound-unit">s</span>
+            </div>
+          </div>
+        </div>
+        <label class="toggle-option smooth-loop-option is-disabled" id="smooth-loop-label" for="smooth-loop">
+          <span class="switch">
+            <input type="checkbox" id="smooth-loop" role="switch" disabled>
+            <span class="switch-slider" aria-hidden="true"></span>
+          </span>
+          <span class="toggle-label">Smooth looping</span>
+          <span class="toggle-hint">Alternates forward and reversed cycles so multiplication stays continuous</span>
+        </label>
+      </div>
+
+      <!-- Duration Preservation Option -->
+      <div class="repeat-section">
+        <label class="toggle-option" for="keep-duration">
+          <span class="switch">
+            <input type="checkbox" id="keep-duration" role="switch" checked>
+            <span class="switch-slider" aria-hidden="true"></span>
+          </span>
+          <span class="toggle-label">Keep original duration</span>
+          <span class="toggle-hint">Off = tape-style resampling (cleanest quality, changes playback speed &amp; length)</span>
+        </label>
+        <div class="duration-engine-wrap" id="duration-engine-wrap">
+          <label for="duration-engine" class="engine-label">Method</label>
+          <select id="duration-engine" class="engine-select">
+            <option value="wsola">WSOLA (Time-domain)</option>
+            <option value="vocoder-hq">Phase Vocoder HQ (Peak-locked, 87.5% overlap)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Frequency Bounds Section -->
+      <div class="bounds-section" aria-labelledby="bounds-title">
+        <div class="bounds-header">
+          <label class="toggle-option" for="bounds-enabled">
+            <span class="switch">
+              <input type="checkbox" id="bounds-enabled" role="switch" checked>
+              <span class="switch-slider" aria-hidden="true"></span>
+            </span>
+            <h3 id="bounds-title">Bounds</h3>
+          </label>
+          <span class="bounds-note">Dynamically caps harsh, tonal shifted frequencies at Max Frequency without dulling normal audio</span>
+        </div>
+        <div class="bounds-grid" id="bounds-grid">
+          <label class="bound-field" for="min-freq">
+            <span class="bound-label">Min Frequency</span>
+            <div class="bound-input-wrap">
+              <input type="number" id="min-freq" value="20" min="0" max="20000" step="10">
+              <span class="bound-unit">Hz</span>
+            </div>
+          </label>
+          <label class="bound-field" for="max-freq">
+            <span class="bound-label">Max Frequency <span class="bound-khz" id="max-freq-khz">(4.00 kHz)</span></span>
+            <div class="bound-input-wrap">
+              <input type="number" id="max-freq" value="4000" min="100" max="22050" step="100">
+              <span class="bound-unit">Hz</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="multiply-btn" class="btn" disabled>Multiply</button>
+        <div class="progress-wrap" id="progress-wrap" hidden>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span class="progress-text" id="progress-text">Processing…</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="output-title">
+      <h2 id="output-title">3. Output</h2>
+      <p class="placeholder" id="output-placeholder">Your modified file will appear here.</p>
+      <audio id="output-player" controls hidden></audio>
+      <a id="download-link" class="btn" hidden>Download</a>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; Dragotoba Studios</p>
+  </footer>
+
+  <script type="module" src="/script.js"></script>
+</body>
+</html>

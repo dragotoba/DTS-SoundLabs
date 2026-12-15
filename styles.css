@@ -1,0 +1,722 @@
+:root {
+  --blue: #1a73e8;
+  --blue-dark: #1558b8;
+  --blue-soft: #e8f1fd;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --bg: #ffffff;
+  --desmos-gutter: #ededed;
+  --desmos-border: #cccccc;
+  --desmos-focus: #1a73e8;
+  --desmos-error: #d93025;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.site-header {
+  text-align: center;
+  padding: 2.25rem 1rem 0.75rem;
+}
+
+.site-header h1 { margin: 0; font-size: 2.2rem; }
+.subtitle { margin: 0.25rem 0 0; color: var(--muted); }
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: grid;
+  gap: 1.25rem;
+  transition: max-width 0.2s ease;
+}
+
+main.expanded {
+  max-width: min(96vw, 1280px);
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  min-width: 0;
+}
+
+.card h2 { margin: 0 0 1rem; font-size: 1.15rem; }
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.section-head h2 { margin: 0; }
+
+.section-hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Upload Dropzone */
+.dropzone {
+  display: block;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dropzone:hover,
+.dropzone.dragover {
+  border-color: var(--blue);
+  background: #f0f6ff;
+}
+
+.dropzone.has-file {
+  color: var(--text);
+  border-style: solid;
+  border-color: var(--blue);
+}
+
+audio { display: block; width: 100%; margin-top: 1rem; }
+audio[hidden], .btn[hidden] { display: none; }
+
+/* =========================================================
+   Desmos-Style Math Function Expression Panel
+   ========================================================= */
+.desmos-shell {
+  border: 1px solid var(--desmos-border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.desmos-shell:focus-within {
+  border-color: var(--desmos-focus);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.18);
+}
+
+.desmos-shell.has-error {
+  border-color: var(--desmos-error);
+}
+
+.desmos-shell.has-error:focus-within {
+  box-shadow: 0 0 0 2px rgba(217, 48, 37, 0.16);
+}
+
+.desmos-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 112px;
+  position: relative;
+  background: #fff;
+  transition: min-height 0.15s ease;
+}
+
+/* Classic Desmos left expression gutter */
+.desmos-gutter {
+  width: 44px;
+  flex-shrink: 0;
+  background: var(--desmos-gutter);
+  border-right: 1px solid #d4d4d4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+}
+
+.desmos-shell:focus-within .desmos-gutter {
+  background: #dce9fc;
+  border-right-color: #b7d2f9;
+}
+
+.desmos-shell.has-error .desmos-gutter {
+  background: #fde8e6;
+  border-right-color: #f5c2be;
+}
+
+.desmos-index {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #777;
+  line-height: 1;
+}
+
+.desmos-curve-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.desmos-error-icon {
+  color: var(--desmos-error);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desmos-error-icon[hidden],
+.desmos-curve-icon[hidden] {
+  display: none;
+}
+
+/* Main editable math workspace */
+.desmos-editor-area {
+  flex: 1;
+  min-width: 0;
+  padding: 1.15rem 2.5rem 1.15rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  cursor: text;
+}
+
+.desmos-math-line {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.desmos-prefix {
+  font-family: KaTeX_Main, "Times New Roman", Times, serif;
+  font-size: 1.55rem;
+  color: #222;
+  white-space: nowrap;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.desmos-prefix i {
+  font-family: KaTeX_Math, "Times New Roman", Times, serif;
+  font-style: italic;
+}
+
+.desmos-mathfield {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 54px;
+  font-size: 1.55rem;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #111;
+  padding: 0.35rem 0.25rem;
+  --caret-color: var(--blue);
+  --selection-background-color: rgba(26, 115, 232, 0.2);
+  --contains-highlight-background-color: rgba(26, 115, 232, 0.08);
+  --placeholder-color: #9ca3af;
+}
+
+.desmos-mathfield::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
+.desmos-mathfield::part(menu-toggle) {
+  display: none;
+}
+
+.desmos-mathfield:focus-within {
+  outline: none;
+}
+
+.desmos-error-msg {
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--desmos-error);
+  font-weight: 500;
+}
+
+.desmos-clear-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+
+.desmos-clear-btn:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+/* Desmos-style Live Graph Preview */
+.desmos-graph-wrap {
+  border-top: 1px solid #e5e7eb;
+  background: #fff;
+  line-height: 0;
+}
+
+.desmos-graph {
+  width: 100%;
+  height: 170px;
+  display: block;
+}
+
+/* Desmos-style Bottom Toolbar & Keypad */
+.desmos-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  background: #f7f7f7;
+  border-top: 1px solid #e5e7eb;
+}
+
+.desmos-keypad-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: #374151;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.desmos-keypad-toggle:hover,
+.desmos-keypad-toggle[aria-expanded="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.desmos-tip {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.desmos-tip code {
+  background: #e9ecef;
+  padding: 0.08rem 0.32rem;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  color: #374151;
+}
+
+.desmos-keypad {
+  background: #ececec;
+  border-top: 1px solid #d4d4d4;
+  padding: 0.65rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.desmos-keypad[hidden] {
+  display: none;
+}
+
+.keypad-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.kp-btn {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 0.65rem;
+  border: 1px solid #c9c9c9;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #222;
+  font-family: KaTeX_Main, "Times New Roman", Times, serif;
+  font-size: 0.98rem;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+  transition: background 0.1s, border-color 0.1s;
+}
+
+.kp-btn:hover {
+  background: #f5f9ff;
+  border-color: var(--blue);
+}
+
+.kp-btn:active {
+  background: var(--blue-soft);
+  transform: translateY(1px);
+}
+
+.kp-fn {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  background: #f8f9fa;
+}
+
+.kp-var {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+/* =========================================================
+   Repeat & Smooth Looping Section
+   ========================================================= */
+.repeat-section {
+  margin-top: 1.15rem;
+  padding: 0.95rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafbfc;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.repeat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.toggle-option {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Pill Toggle Switch */
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch-slider {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+  position: relative;
+}
+
+.switch-slider::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s ease;
+}
+
+.switch input:checked + .switch-slider {
+  background: var(--blue);
+}
+
+.switch input:checked + .switch-slider::before {
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible + .switch-slider {
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.25);
+}
+
+.switch input:disabled {
+  cursor: not-allowed;
+}
+
+.toggle-label {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.toggle-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.repeat-period-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.compact-input {
+  width: 108px;
+}
+
+.compact-input input {
+  padding: 0.36rem 0.55rem;
+  font-size: 0.9rem;
+}
+
+.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.is-disabled input,
+.is-disabled label {
+  cursor: not-allowed;
+}
+
+.smooth-loop-option {
+  padding-left: 1.35rem;
+}
+
+.duration-engine-wrap {
+  padding-left: 3.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.engine-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.engine-select {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: #ffffff;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.engine-select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+}
+
+.engine-select:disabled {
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   Bounds Section
+   ========================================================= */
+.bounds-section {
+  margin-top: 1.25rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.bounds-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.bounds-header h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--text);
+}
+
+.bounds-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.bounds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+}
+
+.bound-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bound-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.bound-khz {
+  font-weight: 500;
+  color: var(--blue);
+}
+
+.bound-input-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.bound-input-wrap:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+}
+
+.bound-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  padding: 0.52rem 0.7rem;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: transparent;
+}
+
+.bound-unit {
+  padding: 0 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: #f3f4f6;
+  border-left: 1px solid #e5e7eb;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+/* Action Row & Progress */
+.action-row {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.btn {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.65rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn:hover:not(:disabled) { background: var(--blue-dark); }
+.btn:disabled { background: #a8c7f5; cursor: not-allowed; }
+
+.progress-wrap {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.progress-wrap[hidden] { display: none; }
+
+.progress-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--blue);
+  transition: width 0.1s linear;
+}
+
+.progress-text {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+#download-link { margin-top: 1rem; }
+
+.placeholder { margin: 0; color: var(--muted); }
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 2rem 1rem;
+}
