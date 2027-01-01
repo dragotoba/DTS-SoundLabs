@@ -7,13 +7,29 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="brand-badge" href="https://dragotoba.com" target="_blank" rel="noopener noreferrer">
+    <span>Product of Dragotoba Studios</span>
+    <img src="/dragotoba-logo.png" alt="Dragotoba Studios logo">
+  </a>
+
   <header class="site-header">
     <h1>DTS Sound Labs</h1>
-    <p class="subtitle">by Dragotoba Studios</p>
+    <p class="subtitle">Sharing something made here publicly? Credit Dragotoba Studios.</p>
   </header>
 
   <main>
-    <section class="card" aria-labelledby="upload-title">
+    <section class="card mode-card" aria-labelledby="mode-label">
+      <div class="mode-row">
+        <label for="app-mode" id="mode-label" class="mode-label">Mode</label>
+        <select id="app-mode" class="mode-select">
+          <option value="create" selected>Create Sounds</option>
+          <option value="multiply">Multiply Audio</option>
+          <option value="subtract">Subtract Sounds</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="card" id="upload-card" aria-labelledby="upload-title">
       <h2 id="upload-title">1. Upload</h2>
       <label class="dropzone" id="dropzone" for="file-input">
         <span class="dropzone-text" id="dropzone-text">Click to choose an MP3 file, or drag and drop it here</span>
@@ -25,7 +41,7 @@
     <section class="card multiply-card" id="multiply-card" aria-labelledby="multiply-title">
       <div class="section-head">
         <h2 id="multiply-title">2. Multiply</h2>
-        <span class="section-hint">Pitch at time <em>t</em> (seconds) is multiplied by <em>f</em>(<em>t</em>)</span>
+        <span class="section-hint" id="multiply-hint">Pitch at time <em>t</em> (seconds) is multiplied by <em>f</em>(<em>t</em>)</span>
       </div>
 
       <!-- Desmos-style Expression Box -->
@@ -58,8 +74,38 @@
           <button type="button" class="desmos-clear-btn" id="desmos-clear-btn" title="Clear expression" aria-label="Clear expression">&times;</button>
         </div>
 
+        <!-- Fitted Output Expression Row o(t) = a*f(t) + b -->
+        <div class="desmos-row desmos-fit-row" id="fit-row" hidden>
+          <div class="desmos-gutter" aria-hidden="true">
+            <span class="desmos-index">2</span>
+            <div class="desmos-icon-wrap" title="Fitted frequency curve">
+              <span class="desmos-curve-icon">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M3 16 C 7 4, 11 4, 12 12 C 13 20, 17 20, 21 8" />
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="desmos-editor-area desmos-fit-area">
+            <div class="desmos-math-line">
+              <span class="desmos-prefix" aria-hidden="true"><i>o</i>(<i>t</i>) =</span>
+              <span class="desmos-fit-expr" id="fit-expr-text"></span>
+            </div>
+          </div>
+
+          <button type="button" class="desmos-clear-btn" id="fit-clear-btn" title="Remove o(t)" aria-label="Remove fitted function o(t)">&times;</button>
+        </div>
+
         <!-- Desmos-style Live Graph Preview -->
         <div class="desmos-graph-wrap">
+          <div class="graph-fn-bar" id="graph-fn-bar" hidden>
+            <label for="graph-fn-select" class="graph-fn-label">Graph:</label>
+            <select id="graph-fn-select" class="graph-fn-select">
+              <option value="o">o(t)</option>
+              <option value="f">f(t)</option>
+            </select>
+          </div>
           <canvas id="desmos-graph" class="desmos-graph" width="700" height="170" aria-label="Graph of f(t)"></canvas>
         </div>
 
@@ -140,8 +186,8 @@
         </label>
       </div>
 
-      <!-- Duration Preservation Option -->
-      <div class="repeat-section">
+      <!-- Duration Preservation Option (Multiply Audio) -->
+      <div class="repeat-section" id="duration-section">
         <label class="toggle-option" for="keep-duration">
           <span class="switch">
             <input type="checkbox" id="keep-duration" role="switch" checked>
@@ -156,6 +202,30 @@
             <option value="wsola">WSOLA (Time-domain)</option>
             <option value="vocoder-hq">Phase Vocoder HQ (Peak-locked, 87.5% overlap)</option>
           </select>
+        </div>
+      </div>
+
+      <!-- Create Sounds Duration & Pitch Mapping (Create Sounds) -->
+      <div class="repeat-section" id="create-duration-section" hidden>
+        <div class="create-options-grid">
+          <label class="bound-field" for="create-duration">
+            <span class="bound-label">Audio Duration</span>
+            <div class="bound-input-wrap">
+              <input type="number" id="create-duration" value="3" min="0.1" max="120" step="0.5">
+              <span class="bound-unit">s</span>
+            </div>
+          </label>
+          <label class="bound-field" for="create-pitch-mode">
+            <span class="bound-label">Pitch Mapping</span>
+            <select id="create-pitch-mode" class="engine-select full-select">
+              <option value="desmos">Audio Trace Style (Auto 220–880 Hz)</option>
+              <option value="hz">Direct Frequency (f(t) in Hz)</option>
+            </select>
+          </label>
+        </div>
+        <div class="fit-bounds-row" id="fit-bounds-row" hidden>
+          <button type="button" id="fit-bounds-btn" class="btn btn-sm">Update to fit bounds</button>
+          <span class="toggle-hint">Creates <em>o</em>(<em>t</em>) = <em>a</em>&middot;<em>f</em>(<em>t</em>) + <em>b</em> mapping the used range to Min–Max Frequency</span>
         </div>
       </div>
 
@@ -200,7 +270,55 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="output-title">
+    <section class="card" id="subtract-card" aria-labelledby="subtract-title" hidden>
+      <div class="section-head">
+        <h2 id="subtract-title">1. Subtract Sounds</h2>
+        <span class="section-hint">Subtracts the second audio from the first (e.g. song &minus; instrumental &approx; vocals)</span>
+      </div>
+
+      <div class="subtract-slots">
+        <div class="sub-slot">
+          <h3 class="sub-slot-title">First Audio (Base)</h3>
+          <label class="dropzone" id="sub1-dropzone" for="sub1-input">
+            <span class="dropzone-text" id="sub1-dropzone-text">Click to choose an audio file (MP3, WAV), or drag and drop</span>
+            <input type="file" id="sub1-input" accept="audio/*,.mp3,.wav" hidden>
+          </label>
+          <audio id="sub1-player" controls hidden></audio>
+        </div>
+
+        <div class="sub-slot">
+          <h3 class="sub-slot-title">Second Audio (To Subtract)</h3>
+          <label class="dropzone" id="sub2-dropzone" for="sub2-input">
+            <span class="dropzone-text" id="sub2-dropzone-text">Click to choose an audio file (MP3, WAV), or drag and drop</span>
+            <input type="file" id="sub2-input" accept="audio/*,.mp3,.wav" hidden>
+          </label>
+          <audio id="sub2-player" controls hidden></audio>
+        </div>
+      </div>
+
+      <div class="repeat-section">
+        <label class="toggle-option" for="sub-sync">
+          <span class="switch">
+            <input type="checkbox" id="sub-sync" role="switch">
+            <span class="switch-slider" aria-hidden="true"></span>
+          </span>
+          <span class="toggle-label">Attempt to sync audios</span>
+          <span class="toggle-hint">Shifts the second audio if an offset cancels out more sound than the original</span>
+        </label>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="subtract-btn" class="btn" disabled>Subtract</button>
+        <div class="progress-wrap" id="sub-progress-wrap" hidden>
+          <div class="progress-bar">
+            <div class="progress-fill" id="sub-progress-fill"></div>
+          </div>
+          <span class="progress-text" id="sub-progress-text">Processing…</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="output-card" aria-labelledby="output-title">
       <h2 id="output-title">3. Output</h2>
       <p class="placeholder" id="output-placeholder">Your modified file will appear here.</p>
       <audio id="output-player" controls hidden></audio>

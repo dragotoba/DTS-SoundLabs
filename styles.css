@@ -22,9 +22,45 @@ body {
   line-height: 1.5;
 }
 
+.brand-badge {
+  position: absolute;
+  top: 0.9rem;
+  right: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: #64748b;
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: color 0.15s, opacity 0.15s;
+}
+
+.brand-badge:hover {
+  color: #334155;
+}
+
+.brand-badge img {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+
 .site-header {
   text-align: center;
-  padding: 2.25rem 1rem 0.75rem;
+  padding: 2.5rem 1rem 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .brand-badge {
+    position: static;
+    justify-content: flex-end;
+    width: 100%;
+    padding: 0.75rem 1rem 0;
+  }
+  .site-header {
+    padding-top: 0.75rem;
+  }
 }
 
 .site-header h1 { margin: 0; font-size: 2.2rem; }
@@ -68,6 +104,65 @@ main.expanded {
 .section-hint {
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+/* Mode Selector */
+.mode-card {
+  padding: 0.9rem 1.5rem;
+}
+
+.mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.mode-label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mode-select {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--blue);
+  background: #ffffff;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.mode-select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.18);
+}
+
+.create-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+}
+
+.full-select {
+  width: 100%;
+  height: 39px;
+}
+
+.subtract-slots {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.sub-slot-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #374151;
 }
 
 /* Upload Dropzone */
@@ -282,10 +377,90 @@ audio[hidden], .btn[hidden] { display: none; }
 }
 
 /* Desmos-style Live Graph Preview */
+.desmos-fit-row {
+  min-height: 74px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.desmos-fit-row[hidden] {
+  display: none;
+}
+
+.desmos-fit-area {
+  cursor: default;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.desmos-fit-expr {
+  font-family: KaTeX_Main, "Times New Roman", Times, serif;
+  font-size: 1.45rem;
+  color: #111;
+}
+
+.desmos-fit-expr i {
+  font-family: KaTeX_Math, "Times New Roman", Times, serif;
+  font-style: italic;
+}
+
 .desmos-graph-wrap {
   border-top: 1px solid #e5e7eb;
   background: #fff;
   line-height: 0;
+  position: relative;
+}
+
+.graph-fn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  padding: 0.4rem 0.75rem 0;
+  line-height: 1.3;
+}
+
+.graph-fn-bar[hidden] {
+  display: none;
+}
+
+.graph-fn-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.graph-fn-select {
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--blue);
+  background: #fff;
+  cursor: pointer;
+  outline: none;
+}
+
+.graph-fn-select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+}
+
+.fit-bounds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.fit-bounds-row[hidden] {
+  display: none;
+}
+
+.btn-sm {
+  padding: 0.45rem 1rem;
+  font-size: 0.88rem;
 }
 
 .desmos-graph {
@@ -408,6 +583,10 @@ audio[hidden], .btn[hidden] { display: none; }
   background: #fafbfc;
   display: grid;
   gap: 0.7rem;
+}
+
+.repeat-section[hidden] {
+  display: none;
 }
 
 .repeat-row {

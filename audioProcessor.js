@@ -851,6 +851,375 @@ async function multiplyPitchVocoderHQ(
 }
 
 /**
+ * Synthesizes audio from a math function f(t), similar to Desmos Audio Trace.
+ * Supports "desmos" (auto-mapped 220-880 Hz over the function's y-range)
+ * and "hz" (direct frequency in Hz), with optional frequency bounds.
+ */
+export async function synthesizeFunctionAudio(evalFn, options, onProgress) {
+  const sampleRate = 44100;
+  const duration = Math.max(0.1, Math.min(120, options?.duration ?? 3));
+  const pitchMode = options?.pitchMode === "hz" ? "hz" : "desmos";
+  const boundsEnabled = options?.bounds?.enabled !== false;
+  const minFreq = Math.max(1, options?.bounds?.minFreq ?? 20);
+  const maxFreq = Math.max(minFreq + 1, Math.min(sampleRate * 0.45, options?.bounds?.maxFreq ?? 4000));
+
+  const totalSamples = Math.max(1, Math.round(duration * sampleRate));
+  const output = new Float32Array(totalSamples);
+
+  // In Desmos mode, scan the function across [0, duration] to determine its y-range
+  let yMin = 0;
+  let yMax = 1;
+  if (pitchMode === "desmos") {
+    const scanSteps = Math.min(2000, Math.max(200, Math.floor(duration * 100)));
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (let i = 0; i < scanSteps; i++) {
+      const t = (i / (scanSteps - 1)) * duration;
+      let y;
+      try {
+        y = evalFn(t);
+      } catch {
+        y = NaN;
+      }
+      if (Number.isFinite(y) && Math.abs(y) < 1e6) {
+        if (y < minVal) minVal = y;
+        if (y > maxVal) maxVal = y;
+      }
+    }
+    if (Number.isFinite(minVal) && Number.isFinite(maxVal)) {
+      if (Math.abs(maxVal - minVal) < 1e-6) {
+        yMin = minVal - 1;
+        yMax = maxVal + 1;
+      } else {
+        yMin = minVal;
+        yMax = maxVal;
+      }
+    }
+  }
+
+  const twoPi = 2 * Math.PI;
+  const fadeSamples = Math.min(Math.floor(sampleRate * 0.015), Math.floor(totalSamples / 4));
+  const gateSmoothing = 1 - Math.exp(-1 / (sampleRate * 0.004));
+  const baseAmp = 0.55;
+
+  let phase = 0;
+  let ampEnv = 0;
+
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / sampleRate;
+    let y;
+    try {
+      y = evalFn(t);
+    } catch {
+      y = NaN;
+    }
+
+    let freq = 0;
+    let valid = Number.isFinite(y);
+
+    if (valid) {
+      if (pitchMode === "desmos") {
+        const norm = Math.max(0, Math.min(1, (y - yMin) / (yMax - yMin)));
+        freq = 220 * Math.pow(2, norm * 2); // 220 Hz (A3) to 880 Hz (A5)
+      } else {
+        freq = y;
+        if (freq <= 0) valid = false;
+      }
+    }
+
+    if (valid && boundsEnabled) {
+      freq = Math.max(minFreq, Math.min(maxFreq, freq));
+    } else if (valid) {
+      freq = Math.max(1, Math.min(sampleRate * 0.45, freq));
+    }
+
+    const targetGate = valid ? 1 : 0;
+    ampEnv += gateSmoothing * (targetGate - ampEnv);
+
+    let edgeFade = 1;
+    if (i < fadeSamples) {
+      edgeFade = i / fadeSamples;
+    } else if (i >= totalSamples - fadeSamples) {
+      edgeFade = (totalSamples - 1 - i) / fadeSamples;
+    }
+
+    if (valid) {
+      phase += (twoPi * freq) / sampleRate;
+      if (phase > twoPi) phase -= twoPi * Math.floor(phase / twoPi);
+    }
+
+    output[i] = baseAmp * edgeFade * ampEnv * Math.sin(phase);
+
+    if (i % 65536 === 0 && i > 0) {
+      if (onProgress) onProgress(i / totalSamples);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  if (onProgress) onProgress(1);
+  return encodeWav([output], sampleRate);
+}
+
+/**
+ * Finds the sample offset for `second` relative to `first` that cancels out
+ * the most sound (minimizes squared residual energy sum((first[i] - second[i - offset])^2)).
+ * Returns 0 if no tested offset improves cancellation over offset = 0.
+ */
+function findBestSyncOffset(firstMono, secondMono, sampleRate) {
+  const lenA = firstMono.length;
+  const lenB = secondMono.length;
+  const maxLag = Math.min(Math.floor(sampleRate * 3), Math.max(lenA, lenB));
+  if (maxLag < 1 || lenA < 64 || lenB < 64) return 0;
+
+  // Pick a non-silent starting point in firstMono
+  const segLen = Math.min(lenA, 65536);
+  let startA = 0;
+  for (let i = 0; i <= lenA - segLen; i += 2048) {
+    let e = 0;
+    for (let j = 0; j < 2048; j += 8) {
+      const v = firstMono[i + j];
+      e += v * v;
+    }
+    if (e > 0.01) {
+      startA = i;
+      break;
+    }
+  }
+
+  // Choose power-of-2 FFT size >= segLen + 2 * maxLag
+  const minFftLen = segLen + 2 * maxLag;
+  let fftN = 1024;
+  while (fftN < minFftLen && fftN < 524288) {
+    fftN <<= 1;
+  }
+
+  const winStart = Math.max(0, startA - maxLag);
+  const winEnd = Math.min(lenB, startA + segLen + maxLag);
+
+  const reA = new Float32Array(fftN);
+  const imA = new Float32Array(fftN);
+  const reB = new Float32Array(fftN);
+  const imB = new Float32Array(fftN);
+
+  for (let i = 0; i < segLen && startA + i < lenA; i++) {
+    reA[i] = firstMono[startA + i];
+  }
+  for (let i = winStart; i < winEnd && i - winStart < fftN; i++) {
+    reB[i - winStart] = secondMono[i];
+  }
+
+  fft(reA, imA, false);
+  fft(reB, imB, false);
+
+  // Multiply FFT(A) * conj(FFT(B))
+  for (let k = 0; k < fftN; k++) {
+    const aR = reA[k];
+    const aI = imA[k];
+    const bR = reB[k];
+    const bI = -imB[k];
+    reA[k] = aR * bR - aI * bI;
+    imA[k] = aR * bI + aI * bR;
+  }
+
+  fft(reA, imA, true);
+
+  // Scan lags within [-maxLag, maxLag] for the highest cross-correlation peak
+  let bestCorr = -Infinity;
+  let bestOffset = 0;
+  const baseShift = startA - winStart;
+
+  for (let d = -maxLag; d <= maxLag; d++) {
+    const offset = baseShift + d;
+    if (offset < -maxLag || offset > maxLag) continue;
+    const idx = d >= 0 ? d : fftN + d;
+    if (reA[idx] > bestCorr) {
+      bestCorr = reA[idx];
+      bestOffset = offset;
+    }
+  }
+
+  // Verify residual energy over a representative span vs offset = 0
+  const evalResidual = (offset) => {
+    const lo = Math.max(0, offset);
+    const hi = Math.min(lenA, lenB + offset);
+    if (hi <= lo) return Infinity;
+
+    // Sample up to 100,000 points evenly across the overlap
+    const span = hi - lo;
+    const step = Math.max(1, Math.floor(span / 100000));
+    let err = 0;
+    let count = 0;
+    for (let i = lo; i < hi; i += step) {
+      const diff = firstMono[i] - secondMono[i - offset];
+      err += diff * diff;
+      count++;
+    }
+    // Also penalize non-overlapping uncancelled energy in firstMono
+    const uncancelledBefore = Math.min(lo, lenA);
+    const uncancelledAfter = Math.max(0, lenA - hi);
+    for (let i = 0; i < uncancelledBefore; i += step) {
+      err += firstMono[i] * firstMono[i];
+      count++;
+    }
+    for (let i = hi; i < lenA; i += step) {
+      err += firstMono[i] * firstMono[i];
+      count++;
+    }
+    return count > 0 ? err / count : Infinity;
+  };
+
+  let bestErr = evalResidual(0);
+  let chosenOffset = 0;
+
+  // Fine-tune +-4 samples around bestOffset
+  for (let o = bestOffset - 4; o <= bestOffset + 4; o++) {
+    const e = evalResidual(o);
+    if (e < bestErr - 1e-9) {
+      bestErr = e;
+      chosenOffset = o;
+    }
+  }
+
+  return chosenOffset;
+}
+
+/**
+ * Subtracts secondBuffer from firstBuffer sample-by-sample.
+ * Output length always matches firstBuffer:
+ * - If first is longer, excess samples remain unchanged.
+ * - If second is longer, excess samples in second are ignored.
+ * If options.sync is true, searches for a sample offset that cancels out more sound.
+ */
+export async function subtractAudio(firstBuffer, secondBuffer, optionsOrProgress, maybeProgress) {
+  const options = typeof optionsOrProgress === "function" ? {} : optionsOrProgress || {};
+  const onProgress = typeof optionsOrProgress === "function" ? optionsOrProgress : maybeProgress;
+
+  const sampleRate = firstBuffer.sampleRate;
+  const numChannels = firstBuffer.numberOfChannels;
+  const length = firstBuffer.length;
+
+  const secondRate = secondBuffer.sampleRate;
+  const secondChannels = secondBuffer.numberOfChannels;
+  const secondOrigLen = secondBuffer.length;
+  const rateRatio = secondRate / sampleRate;
+
+  // Resample secondBuffer to firstBuffer.sampleRate if sample rates differ
+  const secondLength =
+    Math.abs(rateRatio - 1) < 1e-6 ? secondOrigLen : Math.max(1, Math.round(secondOrigLen / rateRatio));
+
+  const secondChannelData = [];
+  for (let ch = 0; ch < secondChannels; ch++) {
+    const raw = secondBuffer.getChannelData(ch);
+    if (Math.abs(rateRatio - 1) < 1e-6) {
+      secondChannelData.push(raw);
+    } else {
+      const resampled = new Float32Array(secondLength);
+      for (let i = 0; i < secondLength; i++) {
+        resampled[i] = sampleCubic(raw, i * rateRatio);
+      }
+      secondChannelData.push(resampled);
+    }
+  }
+
+  // If first is mono and second is stereo, average second's channels
+  let secondMono = null;
+  if (numChannels === 1 && secondChannels > 1) {
+    secondMono = new Float32Array(secondLength);
+    const invCh = 1 / secondChannels;
+    for (let i = 0; i < secondLength; i++) {
+      let s = 0;
+      for (let ch = 0; ch < secondChannels; ch++) {
+        s += secondChannelData[ch][i];
+      }
+      secondMono[i] = s * invCh;
+    }
+  }
+
+  let offset = 0;
+  if (options.sync) {
+    // Build mono mixes for fast, accurate sync detection
+    const firstMono = new Float32Array(length);
+    const invF = 1 / numChannels;
+    for (let ch = 0; ch < numChannels; ch++) {
+      const chData = firstBuffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        firstMono[i] += chData[i] * invF;
+      }
+    }
+
+    let secMono = secondMono || secondChannelData[0];
+    if (!secondMono && secondChannels > 1) {
+      secMono = new Float32Array(secondLength);
+      const invS = 1 / secondChannels;
+      for (let ch = 0; ch < secondChannels; ch++) {
+        const chData = secondChannelData[ch];
+        for (let i = 0; i < secondLength; i++) {
+          secMono[i] += chData[i] * invS;
+        }
+      }
+    }
+
+    offset = findBestSyncOffset(firstMono, secMono, sampleRate);
+    if (options.onSync) {
+      options.onSync((offset / sampleRate) * 1000);
+    }
+  }
+
+  const outputChannels = [];
+  let peak = 0;
+  const totalWork = numChannels * length;
+  let doneWork = 0;
+
+  for (let ch = 0; ch < numChannels; ch++) {
+    const first = firstBuffer.getChannelData(ch);
+    const out = new Float32Array(length);
+    const second = secondMono || secondChannelData[Math.min(ch, secondChannels - 1)];
+
+    const lo = Math.max(0, offset);
+    const hi = Math.min(length, secondLength + offset);
+
+    for (let i = 0; i < lo; i++) {
+      const val = first[i];
+      out[i] = val;
+      const abs = Math.abs(val);
+      if (abs > peak) peak = abs;
+    }
+
+    for (let i = lo; i < hi; i++) {
+      const val = first[i] - second[i - offset];
+      out[i] = val;
+      const abs = Math.abs(val);
+      if (abs > peak) peak = abs;
+    }
+
+    for (let i = hi; i < length; i++) {
+      const val = first[i];
+      out[i] = val;
+      const abs = Math.abs(val);
+      if (abs > peak) peak = abs;
+    }
+
+    doneWork += length;
+    outputChannels.push(out);
+    if (onProgress) onProgress(doneWork / totalWork);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  if (peak > 0.99) {
+    const gain = 0.99 / peak;
+    for (let ch = 0; ch < numChannels; ch++) {
+      const out = outputChannels[ch];
+      for (let i = 0; i < length; i++) {
+        out[i] *= gain;
+      }
+    }
+  }
+
+  if (onProgress) onProgress(1);
+  return encodeWav(outputChannels, sampleRate);
+}
+
+/**
  * Encodes Float32Array PCM channels into a 16-bit PCM WAV Blob.
  */
 function encodeWav(channels, sampleRate) {
