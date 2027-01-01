@@ -1,13 +1,27 @@
 import "mathlive/fonts.css";
 import { MathfieldElement } from "mathlive";
 import { compileMathFunction } from "./mathParser.js";
-import { multiplyPitch } from "./audioProcessor.js";
+import { multiplyPitch, synthesizeFunctionAudio, subtractAudio } from "./audioProcessor.js";
 
 // Fonts are bundled via mathlive/fonts.css; disable external font & sound fetches
 MathfieldElement.fontsDirectory = null;
 MathfieldElement.soundsDirectory = null;
 
 const mainEl = document.querySelector("main");
+const appModeSelect = document.getElementById("app-mode");
+const uploadCard = document.getElementById("upload-card");
+const multiplyCard = document.getElementById("multiply-card");
+const subtractCard = document.getElementById("subtract-card");
+const multiplyTitle = document.getElementById("multiply-title");
+const multiplyHint = document.getElementById("multiply-hint");
+const durationSection = document.getElementById("duration-section");
+const createDurationSection = document.getElementById("create-duration-section");
+const createDurationInput = document.getElementById("create-duration");
+const createPitchModeSelect = document.getElementById("create-pitch-mode");
+const fitBoundsRow = document.getElementById("fit-bounds-row");
+const fitBoundsBtn = document.getElementById("fit-bounds-btn");
+const outputTitle = document.getElementById("output-title");
+
 const fileInput = document.getElementById("file-input");
 const dropzone = document.getElementById("dropzone");
 const dropzoneText = document.getElementById("dropzone-text");
@@ -21,6 +35,11 @@ const desmosErrorIcon = document.getElementById("desmos-error-icon");
 const desmosErrorMsg = document.getElementById("desmos-error-msg");
 const desmosClearBtn = document.getElementById("desmos-clear-btn");
 const mathInput = document.getElementById("math-input");
+const fitRow = document.getElementById("fit-row");
+const fitExprText = document.getElementById("fit-expr-text");
+const fitClearBtn = document.getElementById("fit-clear-btn");
+const graphFnBar = document.getElementById("graph-fn-bar");
+const graphFnSelect = document.getElementById("graph-fn-select");
 const graphCanvas = document.getElementById("desmos-graph");
 
 const keypadToggle = document.getElementById("keypad-toggle");
@@ -50,12 +69,36 @@ const outputPlaceholder = document.getElementById("output-placeholder");
 const outputPlayer = document.getElementById("output-player");
 const downloadLink = document.getElementById("download-link");
 
+const sub1Input = document.getElementById("sub1-input");
+const sub1Dropzone = document.getElementById("sub1-dropzone");
+const sub1DropzoneText = document.getElementById("sub1-dropzone-text");
+const sub1Player = document.getElementById("sub1-player");
+
+const sub2Input = document.getElementById("sub2-input");
+const sub2Dropzone = document.getElementById("sub2-dropzone");
+const sub2DropzoneText = document.getElementById("sub2-dropzone-text");
+const sub2Player = document.getElementById("sub2-player");
+
+const subtractBtn = document.getElementById("subtract-btn");
+const subSyncInput = document.getElementById("sub-sync");
+const subProgressWrap = document.getElementById("sub-progress-wrap");
+const subProgressFill = document.getElementById("sub-progress-fill");
+const subProgressText = document.getElementById("sub-progress-text");
+
 let currentFile = null;
 let decodedBuffer = null;
 let inputUrl = null;
 let outputUrl = null;
 let compiledFn = null;
+let fitTransform = null; // { a, b } when o(t) = a*f(t) + b is active
 let isProcessing = false;
+
+let sub1File = null;
+let sub1Buffer = null;
+let sub1Url = null;
+let sub2File = null;
+let sub2Buffer = null;
+let sub2Url = null;
 
 // Configure MathLive to behave like Desmos
 mathInput.mathVirtualKeyboardPolicy = "manual";
@@ -128,8 +171,78 @@ function updateRepeatControls() {
   drawGraph();
 }
 
+function isCreateMode() {
+  return appModeSelect.value === "create";
+}
+
+function formatCoeff(num) {
+  if (Math.abs(num) < 1e-9) return "0";
+  return Number(num.toFixed(4)).toString();
+}
+
+function clearFitTransform() {
+  fitTransform = null;
+  fitRow.hidden = true;
+  fitExprText.innerHTML = "";
+  graphFnBar.hidden = true;
+  graphFnSelect.value = "f";
+}
+
+function updateCreatePitchControls() {
+  const showFit = isCreateMode() && createPitchModeSelect.value === "hz";
+  fitBoundsRow.hidden = !showFit;
+  if (!showFit) {
+    clearFitTransform();
+  }
+}
+
+function updateAppMode() {
+  const mode = appModeSelect.value;
+  const create = mode === "create";
+  const subtract = mode === "subtract";
+
+  uploadCard.hidden = create || subtract;
+  multiplyCard.hidden = subtract;
+  subtractCard.hidden = !subtract;
+
+  durationSection.hidden = create || subtract;
+  createDurationSection.hidden = !create;
+
+  if (create) {
+    multiplyTitle.textContent = "1. Create Sound";
+    multiplyHint.innerHTML =
+      "Generates audio where the pitch at time <em>t</em> (seconds) follows <em>f</em>(<em>t</em>)";
+    multiplyBtn.textContent = "Create Sound";
+    outputTitle.textContent = "2. Output";
+    outputPlaceholder.textContent = "Your created sound will appear here.";
+  } else if (subtract) {
+    outputTitle.textContent = "2. Output";
+    outputPlaceholder.textContent = "Your subtracted audio will appear here.";
+  } else {
+    multiplyTitle.textContent = "2. Multiply";
+    multiplyHint.innerHTML =
+      "Pitch at time <em>t</em> (seconds) is multiplied by <em>f</em>(<em>t</em>)";
+    multiplyBtn.textContent = "Multiply";
+    outputTitle.textContent = "3. Output";
+    outputPlaceholder.textContent = "Your modified file will appear here.";
+  }
+
+  updateCreatePitchControls();
+  resetOutput();
+  if (!subtract) drawGraph();
+  updateMultiplyButtonState();
+}
+
 function updateMultiplyButtonState() {
-  multiplyBtn.disabled = isProcessing || !decodedBuffer || !compiledFn;
+  if (isCreateMode()) {
+    const dur = parseFloat(createDurationInput.value);
+    const validDur = Number.isFinite(dur) && dur > 0;
+    multiplyBtn.disabled = isProcessing || !compiledFn || !validDur;
+    fitBoundsBtn.disabled = isProcessing || !compiledFn || !validDur;
+  } else {
+    multiplyBtn.disabled = isProcessing || !decodedBuffer || !compiledFn;
+  }
+  subtractBtn.disabled = isProcessing || !sub1Buffer || !sub2Buffer;
 }
 
 function resetOutput() {
@@ -183,14 +296,21 @@ function drawGraph() {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
 
-  const duration = decodedBuffer ? decodedBuffer.duration : 10;
+  const create = isCreateMode();
+  const createDur = Math.max(0.1, Math.min(120, parseFloat(createDurationInput.value) || 3));
+  const duration = create ? createDur : decodedBuffer ? decodedBuffer.duration : 10;
   const samples = Math.min(width * 2, 900);
   const ys = new Array(samples);
 
   let yMin = 0;
   let yMax = 2;
 
-  const effectiveFn = getEffectiveEvalFn();
+  const baseEffectiveFn = getEffectiveEvalFn();
+  const showFitted = Boolean(fitTransform && graphFnSelect.value === "o");
+  const effectiveFn =
+    baseEffectiveFn && showFitted
+      ? (t) => fitTransform.a * baseEffectiveFn(t) + fitTransform.b
+      : baseEffectiveFn;
   if (effectiveFn) {
     let foundFinite = false;
     let minVal = Infinity;
@@ -251,8 +371,8 @@ function drawGraph() {
   }
   ctx.stroke();
 
-  // Reference dashed line at y = 1 (original pitch)
-  if (1 >= yMin && 1 <= yMax) {
+  // Reference dashed line at y = 1 (original pitch in Multiply mode)
+  if (!create && 1 >= yMin && 1 <= yMax) {
     const y1 = Math.round(toY(1)) + 0.5;
     ctx.save();
     ctx.strokeStyle = "#cbd5e1";
@@ -289,9 +409,10 @@ function drawGraph() {
 
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
+  const ySuffix = create ? (createPitchModeSelect.value === "hz" ? " Hz" : "") : "×";
   for (let y = yStart; y <= yMax + 1e-9; y += yStep) {
     const py = toY(y);
-    ctx.fillText(`${formatTick(y)}×`, padLeft - 6, py);
+    ctx.fillText(`${formatTick(y)}${ySuffix}`, padLeft - 6, py);
   }
 
   // Plot f(t) curve in signature blue
@@ -413,6 +534,76 @@ desmosKeypad.addEventListener("click", (e) => {
   validateMathInput();
 });
 
+appModeSelect.addEventListener("change", updateAppMode);
+createDurationInput.addEventListener("input", () => {
+  drawGraph();
+  updateMultiplyButtonState();
+});
+createPitchModeSelect.addEventListener("change", () => {
+  updateCreatePitchControls();
+  drawGraph();
+});
+graphFnSelect.addEventListener("change", drawGraph);
+
+fitClearBtn.addEventListener("click", () => {
+  clearFitTransform();
+  drawGraph();
+});
+
+fitBoundsBtn.addEventListener("click", () => {
+  const effectiveFn = getEffectiveEvalFn();
+  if (!effectiveFn || !isCreateMode() || createPitchModeSelect.value !== "hz") return;
+
+  const duration = Math.max(0.1, Math.min(120, parseFloat(createDurationInput.value) || 3));
+  const L = Math.max(1, parseFloat(minFreqInput.value) || 20);
+  const U = Math.max(L + 1, parseFloat(maxFreqInput.value) || 4000);
+
+  const scanSteps = 2000;
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (let i = 0; i < scanSteps; i++) {
+    const t = (i / (scanSteps - 1)) * duration;
+    let y;
+    try {
+      y = effectiveFn(t);
+    } catch {
+      y = NaN;
+    }
+    if (Number.isFinite(y) && Math.abs(y) < 1e9) {
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+    }
+  }
+
+  if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) {
+    alert("Could not evaluate f(t) over the duration.");
+    return;
+  }
+
+  let a;
+  let b;
+  if (Math.abs(yMax - yMin) > 1e-9) {
+    a = (U - L) / (yMax - yMin);
+    b = L - a * yMin;
+  } else {
+    a = 0;
+    b = (L + U) / 2;
+  }
+
+  fitTransform = { a, b };
+
+  const aStr = formatCoeff(a);
+  const bAbs = Math.abs(b);
+  const bStr = formatCoeff(bAbs);
+  const bPart = bStr === "0" ? "" : b >= 0 ? ` + ${bStr}` : ` - ${bStr}`;
+  fitExprText.innerHTML = `${aStr} &middot; <i>f</i>(<i>t</i>)${bPart}`;
+
+  fitRow.hidden = false;
+  graphFnBar.hidden = false;
+  graphFnSelect.value = "o";
+  drawGraph();
+});
+
 // Repeat & smooth looping listeners
 repeatEnabledInput.addEventListener("change", updateRepeatControls);
 repeatPeriodInput.addEventListener("input", drawGraph);
@@ -504,10 +695,147 @@ dropzone.addEventListener("drop", (e) => {
   if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
 });
 
-// Apply pitch multiplication
+// Subtract Sounds file upload & decode helpers
+async function loadSubtractFile(slot, file) {
+  const isAudio =
+    file && (file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(file.name));
+  if (!isAudio) {
+    alert("Please choose an audio file (MP3, WAV, etc.).");
+    return;
+  }
+
+  const isFirst = slot === 1;
+  const dz = isFirst ? sub1Dropzone : sub2Dropzone;
+  const dzText = isFirst ? sub1DropzoneText : sub2DropzoneText;
+  const player = isFirst ? sub1Player : sub2Player;
+
+  if (isFirst) {
+    sub1File = file;
+    sub1Buffer = null;
+    if (sub1Url) URL.revokeObjectURL(sub1Url);
+    sub1Url = URL.createObjectURL(file);
+    player.src = sub1Url;
+  } else {
+    sub2File = file;
+    sub2Buffer = null;
+    if (sub2Url) URL.revokeObjectURL(sub2Url);
+    sub2Url = URL.createObjectURL(file);
+    player.src = sub2Url;
+  }
+
+  player.hidden = false;
+  resetOutput();
+  updateMultiplyButtonState();
+
+  dzText.textContent = `${file.name} (decoding…)`;
+  dz.classList.add("has-file");
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+    await audioCtx.close();
+
+    if (isFirst) sub1Buffer = decoded;
+    else sub2Buffer = decoded;
+
+    dzText.textContent = `${file.name} (${decoded.duration.toFixed(1)}s)`;
+    updateMultiplyButtonState();
+  } catch (err) {
+    dzText.textContent = `Could not decode ${file.name}`;
+    alert("Failed to decode audio: " + err.message);
+  }
+}
+
+function bindSubtractDropzone(slot, inputEl, dzEl) {
+  inputEl.addEventListener("change", () => {
+    if (inputEl.files[0]) loadSubtractFile(slot, inputEl.files[0]);
+  });
+  ["dragenter", "dragover"].forEach((evt) =>
+    dzEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dzEl.classList.add("dragover");
+    })
+  );
+  ["dragleave", "drop"].forEach((evt) =>
+    dzEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dzEl.classList.remove("dragover");
+    })
+  );
+  dzEl.addEventListener("drop", (e) => {
+    if (e.dataTransfer.files[0]) loadSubtractFile(slot, e.dataTransfer.files[0]);
+  });
+}
+
+bindSubtractDropzone(1, sub1Input, sub1Dropzone);
+bindSubtractDropzone(2, sub2Input, sub2Dropzone);
+
+subtractBtn.addEventListener("click", async () => {
+  if (!sub1Buffer || !sub2Buffer || isProcessing) return;
+
+  isProcessing = true;
+  updateMultiplyButtonState();
+  subProgressWrap.hidden = false;
+  subProgressFill.style.width = "0%";
+  subProgressText.textContent = "Processing… 0%";
+
+  try {
+    let syncedMs = null;
+    const wavBlob = await subtractAudio(
+      sub1Buffer,
+      sub2Buffer,
+      {
+        sync: subSyncInput.checked,
+        onSync: (ms) => {
+          syncedMs = ms;
+        },
+      },
+      (pct) => {
+        const percent = Math.round(pct * 100);
+        subProgressFill.style.width = `${percent}%`;
+        subProgressText.textContent = `Processing… ${percent}%`;
+      }
+    );
+
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    outputUrl = URL.createObjectURL(wavBlob);
+
+    outputPlayer.src = outputUrl;
+    outputPlayer.hidden = false;
+    outputPlaceholder.hidden = true;
+
+    const baseName = (sub1File?.name || "audio").replace(/\.[^.]+$/, "");
+    downloadLink.href = outputUrl;
+    downloadLink.download = `${baseName}-subtracted.wav`;
+    downloadLink.hidden = false;
+    if (subSyncInput.checked && syncedMs !== null) {
+      const sign = syncedMs >= 0 ? "+" : "";
+      subProgressText.textContent =
+        Math.abs(syncedMs) < 0.05
+          ? "Done! (no offset needed)"
+          : `Done! (synced ${sign}${syncedMs.toFixed(1)} ms)`;
+    } else {
+      subProgressText.textContent = "Done!";
+    }
+  } catch (err) {
+    alert("Error subtracting audio: " + err.message);
+    subProgressText.textContent = "Error";
+  } finally {
+    isProcessing = false;
+    updateMultiplyButtonState();
+    setTimeout(() => {
+      if (!isProcessing) subProgressWrap.hidden = true;
+    }, 1200);
+  }
+});
+
+// Apply pitch multiplication or sound creation
 multiplyBtn.addEventListener("click", async () => {
   const evalFn = getEffectiveEvalFn();
-  if (!decodedBuffer || !evalFn || isProcessing) return;
+  const create = isCreateMode();
+  if (!evalFn || isProcessing) return;
+  if (!create && !decodedBuffer) return;
 
   const minFreq = Math.max(0, parseFloat(minFreqInput.value) || 0);
   const maxFreq = Math.max(minFreq + 10, parseFloat(maxFreqInput.value) || 4000);
@@ -519,22 +847,43 @@ multiplyBtn.addEventListener("click", async () => {
   progressText.textContent = "Processing… 0%";
 
   try {
-    const wavBlob = await multiplyPitch(
-      decodedBuffer,
-      evalFn,
-      {
-        enabled: boundsEnabledInput.checked,
-        minFreq,
-        maxFreq,
-        keepDuration: keepDurationInput.checked,
-        engine: durationEngineSelect.value,
-      },
-      (pct) => {
-        const percent = Math.round(pct * 100);
-        progressFill.style.width = `${percent}%`;
-        progressText.textContent = `Processing… ${percent}%`;
-      }
-    );
+    const onProgress = (pct) => {
+      const percent = Math.round(pct * 100);
+      progressFill.style.width = `${percent}%`;
+      progressText.textContent = `Processing… ${percent}%`;
+    };
+
+    const createEvalFn =
+      create && createPitchModeSelect.value === "hz" && fitTransform
+        ? (t) => fitTransform.a * evalFn(t) + fitTransform.b
+        : evalFn;
+
+    const wavBlob = create
+      ? await synthesizeFunctionAudio(
+          createEvalFn,
+          {
+            duration: parseFloat(createDurationInput.value) || 3,
+            pitchMode: createPitchModeSelect.value,
+            bounds: {
+              enabled: boundsEnabledInput.checked,
+              minFreq,
+              maxFreq,
+            },
+          },
+          onProgress
+        )
+      : await multiplyPitch(
+          decodedBuffer,
+          evalFn,
+          {
+            enabled: boundsEnabledInput.checked,
+            minFreq,
+            maxFreq,
+            keepDuration: keepDurationInput.checked,
+            engine: durationEngineSelect.value,
+          },
+          onProgress
+        );
 
     if (outputUrl) URL.revokeObjectURL(outputUrl);
     outputUrl = URL.createObjectURL(wavBlob);
@@ -544,7 +893,9 @@ multiplyBtn.addEventListener("click", async () => {
     outputPlaceholder.hidden = true;
 
     downloadLink.href = outputUrl;
-    downloadLink.download = currentFile.name.replace(/\.mp3$/i, "") + "-multiplied.wav";
+    downloadLink.download = create
+      ? "dts-sound.wav"
+      : currentFile.name.replace(/\.mp3$/i, "") + "-multiplied.wav";
     downloadLink.hidden = false;
     progressText.textContent = "Done!";
   } catch (err) {
@@ -568,5 +919,6 @@ resizeObserver.observe(mathInput);
 resizeObserver.observe(graphCanvas);
 
 // Initial render
+updateAppMode();
 updateBoundsDisplay();
 validateMathInput();
